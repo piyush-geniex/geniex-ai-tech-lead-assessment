@@ -4,9 +4,18 @@ Runbooks are pre-chunked and embedded offline. At query time, the query
 is embedded and compared against stored chunk embeddings using cosine
 similarity. Results above the similarity threshold are returned, sorted
 by relevance.
+
+Confidence note:
+- Confidence relies on retrieval evidence scores and the category of the top
+  matching runbook chunk.
+- Exact error-code lexical boosts are used because embeddings alone miss
+  production-critical identifiers such as "619".
+- The trade-off is a small deterministic heuristic, but it is safer than
+  burying an exact runbook match below generic or unrelated semantic matches.
 """
 
 import math
+import re
 from dataclasses import dataclass
 
 
@@ -138,6 +147,21 @@ def cosine_similarity(vec_a, vec_b):
     return dot / (mag_a * mag_b)
 
 
+def _lexical_boost(query_text, chunk):
+    """Boost chunks with exact technical identifiers from the query."""
+    query_lower = query_text.lower()
+    content_lower = chunk.content.lower()
+    boost = 0.0
+
+    for code in re.findall(r"\b\d{3,5}\b", query_lower):
+        if code in content_lower:
+            boost += 0.35
+        if f"error {code}" in content_lower or f"error code {code}" in content_lower:
+            boost += 0.2
+
+    return boost
+
+
 def embed_query(query_text):
     query_lower = query_text.lower().strip()
 
@@ -160,6 +184,7 @@ def retrieve_chunks(query_text, top_k=3, similarity_threshold=0.85):
     scored = []
     for chunk in RUNBOOK_CHUNKS:
         score = cosine_similarity(query_embedding, chunk.embedding)
+        score = min(1.0, score + _lexical_boost(query_text, chunk))
         if score >= similarity_threshold:
             scored.append((chunk, score))
 
