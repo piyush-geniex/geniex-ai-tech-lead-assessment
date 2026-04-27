@@ -1,5 +1,13 @@
 """Main entry point for batch IT helpdesk ticket triage.
 
+Confidence note:
+- Confidence is computed per ticket, so each ticket must use isolated
+  conversation history to avoid cross-ticket contamination.
+- This is preferred over a shared batch session because confidence should be
+  based only on the current ticket's parser and retrieval evidence.
+- The trade-off is losing conversational reuse across tickets, which is correct
+  for independent production classification tasks.
+
 Run with:
 ```
 python main.py
@@ -14,9 +22,6 @@ logger = logging.getLogger(__name__)
 
 
 def main():
-
-    conversation_history = []
-
     tickets = [
         (
             "TKT-001",
@@ -40,6 +45,7 @@ def main():
     for ticket_id, ticket_text in tickets:
         try:
             print(f"\nProcessing {ticket_id}...")
+            conversation_history = []
             result = triage_ticket(ticket_text, ticket_id, conversation_history)
             print(json.dumps(result, indent=2))
             results["succeeded"] += 1
