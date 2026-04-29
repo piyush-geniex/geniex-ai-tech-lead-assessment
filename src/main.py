@@ -1,4 +1,9 @@
-"""Main entry point for batch IT helpdesk ticket triage.
+"""
+Main entry point for batch IT helpdesk ticket triage.
+
+Batch isolation:
+- Each ticket must use its own conversation_history so tool turns and summaries do
+  not leak across tickets (see assessment / engineering standards).
 
 Run with:
 ```
@@ -14,8 +19,6 @@ logger = logging.getLogger(__name__)
 
 
 def main():
-
-    conversation_history = []
 
     tickets = [
         (
@@ -40,6 +43,7 @@ def main():
     for ticket_id, ticket_text in tickets:
         try:
             print(f"\nProcessing {ticket_id}...")
+            conversation_history = []
             result = triage_ticket(ticket_text, ticket_id, conversation_history)
             print(json.dumps(result, indent=2))
             results["succeeded"] += 1

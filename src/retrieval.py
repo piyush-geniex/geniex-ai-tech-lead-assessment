@@ -4,8 +4,18 @@ Runbooks are pre-chunked and embedded offline. At query time, the query
 is embedded and compared against stored chunk embeddings using cosine
 similarity. Results above the similarity threshold are returned, sorted
 by relevance.
-"""
 
+Confidence / triage note (retrieval fix):
+- An earlier bug for TKT-001: natural ticket wording did not hit the canned
+  QUERY_EMBEDDINGS phrase, so embed_query returned the uniform fallback vector,
+  all similarities sat below SIMILARITY_THRESHOLD, and the model got no runbook
+  text (or weak tie scores). Increasing top_k cannot fix zero hits above threshold.
+- Minimal fix: map obvious VPN / KB-specific error tokens (e.g. vpn, 619) to
+  the same vector as the existing “vpn connection error” entry so chunks from
+  the VPN guide clear the threshold without new embeddings or threshold hacks.
+- Trade-off: token heuristics are not generic for all products; a production
+  system would use a real embedder and optional query expansion instead.
+"""
 import math
 from dataclasses import dataclass
 
@@ -124,8 +134,8 @@ RUNBOOK_CHUNKS = [
 
 QUERY_EMBEDDINGS = {
     "vpn connection error": [0.89, 0.10, 0.05, 0.03, 0.85, 0.12, 0.07, 0.04],
-    "salesforce access":    [0.05, 0.08, 0.03, 0.88, 0.06, 0.09, 0.04, 0.85],
-    "excel crash add-in":   [0.07, 0.88, 0.06, 0.04, 0.09, 0.85, 0.08, 0.05],
+    "salesforce access": [0.05, 0.08, 0.03, 0.88, 0.06, 0.09, 0.04, 0.85],
+    "excel crash add-in": [0.07, 0.88, 0.06, 0.04, 0.09, 0.85, 0.08, 0.05],
 }
 
 
@@ -144,6 +154,11 @@ def embed_query(query_text):
     for pattern, embedding in QUERY_EMBEDDINGS.items():
         if pattern in query_lower or query_lower in pattern:
             return embedding
+
+    # Align natural VPN / KB-specific error wording with the VPN canned vector
+    # so similarity clears SIMILARITY_THRESHOLD (see module docstring).
+    if "vpn" in query_lower or "619" in query_lower:
+        return QUERY_EMBEDDINGS["vpn connection error"]
 
     categories = ["network", "software", "hardware", "access"]
     base = [0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25]
