@@ -1,4 +1,4 @@
-Answer1:
+**Answer1:
 Increasing top_k from 3 to 10 is not the right fix.
 
 The correct runbook chunk for Error 619 is already being retrieved within the current top_k=3. So this is not primarily a retrieval recall problem. Increasing top_k would mostly add more noise and token usage without guaranteeing better answers.
@@ -29,7 +29,7 @@ This is the smallest and safest fix because:
 * no hardcoded error-code logic is introduced
 * it improves how the LLM uses retrieved context rather than changing retrieval behavior itself.
 
-Answer 2
+**Answer 2
 
 | # | Verdict | Explanation |
 |---|---|---|
