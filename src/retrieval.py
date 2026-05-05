@@ -122,10 +122,18 @@ RUNBOOK_CHUNKS = [
 ]
 
 
+# Q1 fix: added "error 619" pattern mapped to net-001-b's embedding.
+# Root cause: embed_query() used substring matching against only 3 patterns.
+# If the LLM queried "VPN error 619" instead of "vpn connection error", no
+# pattern matched, zero runbooks were returned for the fallback. The model then
+# fell back on generic training knowledge instead of the specific error 619 fix.
+# Adding this pattern ensures any query containing "error 619" routes to the
+# correct chunk (net-001-b) which contains the port 1723 blocked fix.
 QUERY_EMBEDDINGS = {
     "vpn connection error": [0.89, 0.10, 0.05, 0.03, 0.85, 0.12, 0.07, 0.04],
     "salesforce access":    [0.05, 0.08, 0.03, 0.88, 0.06, 0.09, 0.04, 0.85],
     "excel crash add-in":   [0.07, 0.88, 0.06, 0.04, 0.09, 0.85, 0.08, 0.05],
+    "error 619":            [0.85, 0.10, 0.06, 0.03, 0.80, 0.12, 0.08, 0.05],
 }
 
 
